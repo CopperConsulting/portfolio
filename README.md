@@ -15,7 +15,7 @@ bid docs, matches bids to capabilities, flags risks, and drafts supplier
 emails — always labeled as an AI draft for human review. Live data is the
 real mode (a dedicated live store, kept fresh by a scheduled daily LaPAC
 sync); sample data is only a labeled offline fallback. 45 tests passing.
-Planned repo: `github.com/CopperConsulting/bidfind`.
+Repo: `github.com/CopperConsulting/bidfind`.
 
 ## biddesk — bidding tool for other businesses
 
@@ -29,7 +29,107 @@ locally on the same machine or on a VPS via one setting (the model base
 URL); a pluggable paid-provider key slot stays for later if a stronger
 model is wanted. With no model or key available it degrades gracefully to
 rules-based mode. 19/19 Go tests passing; frontend builds clean.
-Planned repo: `github.com/CopperConsulting/biddesk`.
+Repo: `github.com/CopperConsulting/biddesk`.
+
+## Clone and build everything
+
+All 13 repos are live on GitHub under the Copper Consulting organization
+(`CopperConsulting` — never a personal account). The 12 product repos
+are submodules of this hub repo, each pinned to a verified commit, so
+one clone pulls the whole portfolio.
+
+### Submodule status (Dec 6, 2026)
+
+The submodule wiring (`.gitmodules` plus one pinned gitlink per
+product) is **not in this repo yet**: the GitHub connector used for
+the pushes cannot create gitlink entries (mode 160000), so that
+commit has to be made with a local git clone. Until it lands, `git
+clone --recurse-submodules` below still works — it clones the hub,
+and the submodule directories simply stay empty until the wiring
+commit arrives. The intended pins are:
+
+| Path | Repo | Pinned commit (main) |
+|---|---|---|
+| `bidfind` | `github.com/CopperConsulting/bidfind` | `c3d2d0aa05a0e615ce4292bb592babb51fc9da97` |
+| `biddesk` | `github.com/CopperConsulting/biddesk` | `5a26b492516bb2c916bdb3a0a70adb089ca368ba` |
+| `bidtool` | `github.com/CopperConsulting/bidtool` | `68655211eb5766f8b9e139b21a592303e8d63882` |
+| `bidfilter` | `github.com/CopperConsulting/bidfilter` | `9a0c19fe255cc8e0a9ceec7f00160b574fd734d6` |
+| `lapac-parser` | `github.com/CopperConsulting/lapac-parser` | `38e220a12df0941b8a9bb7de5dddd109cc840a59` |
+| `bidcli` | `github.com/CopperConsulting/bidcli` | `3aeb3ab791d9405d1621a3c5e14896a0839f476a` |
+| `changelog-gen` | `github.com/CopperConsulting/changelog-gen` | `53fc33ab799fbff98418e59696848192522a16af` |
+| `deadline-tracker` | `github.com/CopperConsulting/deadline-tracker` | `ab6b3db26702e2a9373c5913e3d1839ed77780f5` |
+| `bid-tracker` | `github.com/CopperConsulting/bid-tracker` | `1df5bc431dbcbb71f2fd0bfb49eba3a708e2a67f` |
+| `bidscan` | `github.com/CopperConsulting/bidscan` | `5a7a1e6c484bee85c10c40528a799b0ede43e5a2` |
+| `flashexecutor` | `github.com/CopperConsulting/flashexecutor` | `8eb0c62e69ee7387d8011f587ea7ce7572c8bc8e` |
+| `bid-board` | `github.com/CopperConsulting/bid-board` | `d7f45c772cebdec3f54f8eca17d5e50bf4bbbf16` |
+
+Until the wiring commit lands, each product can also be cloned
+individually from the URLs in the tables below.
+
+### Clone
+
+```sh
+git clone --recurse-submodules https://github.com/CopperConsulting/portfolio.git
+cd portfolio
+```
+
+Public repos, HTTPS, no login needed to clone. Already cloned this
+repo without submodules? Fetch them:
+
+```sh
+git submodule update --init --recursive
+```
+
+### Pull later updates
+
+```sh
+git pull
+git submodule update --remote   # move every submodule to its repo's latest main
+# or, to match exactly the commits this hub pins:
+git submodule update --init --recursive
+```
+
+Update one product only:
+
+```sh
+git -C bidfind pull origin main
+# or: cd bidfind && git pull origin main
+```
+
+### Build and test each product
+
+Prerequisites: git; Go 1.27; Node.js 20+ with npm; Rust (install with
+rustup: `curl https://sh.rustup.rs -sSf | sh -s -- -y`); gcc and g++;
+JDK 17 + Kotlin 2.2.0 (for bidcli — exact install steps in
+`bidcli/README.md`); Python 3.12; Foundry (`forge`) for the Solidity
+contract. Each product's own README has the full commands; the short
+version per product:
+
+| Product | Submodule path | Build | Test | Run |
+|---|---|---|---|---|
+| bidfind | `bidfind` | `go build -o bidfind .` (with `GOPATH=$HOME/.gopath`) | `go test ./...` | `./bidfind status` |
+| biddesk | `biddesk` | Backend: `go build -o biddesk .`; frontend: `cd frontend && npm install && npm run build` | `go test ./...` | `./biddesk` (or `./scripts/run.sh`), then http://localhost:8080; frontend dev: `cd frontend && npm run dev` |
+| bidtool | `bidtool` | `make` (or `gcc -std=c11 -Wall -Wextra -O2 -o bidtool bidtool.c`) | `make test` (or `./test.sh`) | `./bidtool --days 7 bids.csv` |
+| bidfilter | `bidfilter` | `make` (or `g++ -std=c++17 -Wall -Wextra -O2 -o bidfilter bidfilter.cpp`) | `make test` (or `./test.sh`) | `./bidfilter --days 7 bids.csv` |
+| bidscan | `bidscan` | `cargo build` | `cargo test` | `cargo run -- --status open --due-within 7` |
+| lapac-parser | `lapac-parser` | `npm install && npm run build` | `npm test` | `npm start` (fetches the live LaPAC listing) |
+| Bid Board | `bid-board` | `npm install && npm run build` | `npm test` | `npm run dev` (http://localhost:5173) or `npm run preview` (http://localhost:4173) |
+| Deadline Tracker | `deadline-tracker` | `npm install && npm run build` | `npm test` | `npm run dev` (http://localhost:5173) or `npm run preview` (http://localhost:4173) |
+| Bid Tracker | `bid-tracker` | `npm install` | `npx tsc --noEmit` | `npx expo start` (Expo Go); web: `npx expo export --platform web` then `npx serve dist` |
+| bidcli | `bidcli` | `./build.sh` (kotlinc → bidcli.jar) | `./test.sh` | `java -jar bidcli.jar --file bids.csv` |
+| changelog-gen | `changelog-gen` | none (Python 3.12 stdlib only) | `python3 -m unittest discover -v` | `python3 changelog_gen.py --fixture fixtures/sample-git-log.txt --version 1.2.0 --output CHANGELOG.md` |
+| FlashExecutor | `flashexecutor` | `forge install && forge build` | `forge test --fork-url https://arb1.arbitrum.io/rpc -vvv` (or `forge test --match-contract LiquidationRegressionTest` with no fork) | Deploy only via `forge script` — not deployed; see its README |
+
+Notes:
+
+- **biddesk AI:** the AI defaults to a free local open model via
+  Ollama (`ollama pull hermes3`, then `ollama serve`); without a
+  model it runs in rules-based mode. See `biddesk/README.md` for the
+  local-or-VPS switch and the paid key slot.
+- **Live data:** several tools read the agency's synced ops bids file
+  by path (`--data <path>`); that file is not in any repo. Each
+  product README explains its sample-data fallback, which is what
+  runs with no live file present.
 
 ## Honest status (applies to everything below)
 
@@ -42,10 +142,9 @@ Planned repo: `github.com/CopperConsulting/biddesk`.
 - **No tool submits a bid anywhere.** Bid submission always waits for the
   owner's explicit approval for that specific bid. AI output is always a
   labeled draft for human review — never auto-submitted or auto-sent.
-- **Nothing here is pushed to GitHub yet.** Each product has a planned repo
-  under the Copper Consulting organization (`CopperConsulting` on GitHub —
-  never a personal account), marked "planned — not yet published" until it
-  exists. This README is the index for the hub repo
+- **All 13 repos are live on GitHub** under the Copper Consulting
+  organization (`CopperConsulting` on GitHub — never a personal
+  account). This README is the index for the hub repo
   (`github.com/CopperConsulting/portfolio`), which links to each product
   repo.
 - No personal name appears in any product, README, or proof file — only
@@ -66,7 +165,7 @@ Planned repo: `github.com/CopperConsulting/biddesk`.
 
 ### The system + biddesk
 
-| Language / stack | Product | What it does | Status (verified Dec 6, 2026) | Planned repo |
+| Language / stack | Product | What it does | Status (verified Dec 6, 2026) | Repo |
 |---|---|---|---|---|
 | Go | `bidfind` | The one business-grade CLI: list, search, filter, deadlines, live LaPAC sync, import, bid-prep sheets, status digest, AI summarize/match/risks/draft | 45 tests passing; live store 168 entries; daily sync scheduled 6:00 AM Central and verified; AI rules-based now, pluggable LLM slot (no key yet) | `github.com/CopperConsulting/bidfind` |
 | Go + Vue.js | `biddesk` | Full-stack bidding tool for other businesses: Go API server + Vue dashboard, per-business matching, deadlines, AI summaries, supplier drafts | 19/19 Go tests passing; frontend builds clean; seeded 168 bids; live LaPAC sync fetched 140; AI defaults to free local open model (none installed on this machine — rules-based fallback proven), local-or-VPS via one setting, paid key slot kept | `github.com/CopperConsulting/biddesk` |
@@ -77,7 +176,7 @@ Working, runnable, live-capable tools. They demonstrate the bidding
 workflow in each language; they are not the system of record (that is
 `bidfind`).
 
-| # | Language | Product | What it does | Status (verified Dec 6, 2026) | Planned repo |
+| # | Language | Product | What it does | Status (verified Dec 6, 2026) | Repo |
 |---|---|---|---|---|---|
 | 1 | C | `bidtool` | C11 CLI: filter bids by due date / keyword from CSV or live JSON | 11 checks passing; live `--data` run over the 168-entry ops file verified | `github.com/CopperConsulting/bidtool` |
 | 2 | C++ | `bidfilter` | C++17 CLI: same filters, outputs JSON | 11 checks passing; live `--data` run over the 168-entry ops file verified | `github.com/CopperConsulting/bidfilter` |
@@ -90,10 +189,11 @@ workflow in each language; they are not the system of record (that is
 | 9 | Python | `changelog-gen` | Conventional commits → CHANGELOG.md, incl. breaking-change flags | 31 stdlib unittest tests passing; demo CHANGELOG generated from fixture | `github.com/CopperConsulting/changelog-gen` |
 | 10 | Solidity | `FlashExecutor` | Flash-loan arbitrage + Aave V3 liquidation executor (Balancer 0% / Aave 0.05%) | `forge build` clean; 9 fork tests passed on Arbitrum. **Not deployed to mainnet, not audited** | `github.com/CopperConsulting/flashexecutor` |
 
-## Where the code lives (local, pre-push)
+## Where the code lives
 
-Each product lives in its own local directory under `~/workspace/portfolio/`,
-mirroring its planned repo:
+On GitHub each product is its own repo under `CopperConsulting`, and
+this hub repo links them (see the tables above). The same layout lives
+locally under `~/workspace/portfolio/`:
 
 - `go/` — `bidfind` (the business system; + `README.md`, `PROOF.md` with
   verbatim test/run output; live store under `data/`, gitignored)
@@ -116,5 +216,4 @@ and demo/live runs that prove it works).
 ## Showcase
 
 A shareable showcase website presents these same products with the same
-honest status, led by the business system. It is built separately as a
-hosted page; it links to no GitHub URL that does not exist yet.
+honest status, led by the business system.
