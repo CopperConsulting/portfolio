@@ -23,12 +23,12 @@ Repo: `github.com/CopperConsulting/bidfind`.
 12th product: the same bidding workflow as a full-stack tool for other
 businesses the agency serves — live bid sync, matching per business,
 storage, deadline tracking, AI summaries, and supplier-draft emails in a
-dashboard. Its AI defaults to a free/open model served locally
-(Hermes-style via Ollama) behind an OpenAI-compatible interface, deployable
-locally on the same machine or on a VPS via one setting (the model base
-URL); a pluggable paid-provider key slot stays for later if a stronger
-model is wanted. With no model or key available it degrades gracefully to
-rules-based mode. 19/19 Go tests passing; frontend builds clean.
+dashboard. Its AI defaults to rules-based mode with no backend enabled; a
+local open model via Ollama is opt-in only (local models are very heavy
+and most computers cannot run them), deployable locally on the same
+machine or on a VPS via one setting (the model base URL); a pluggable
+paid-provider key slot stays for later if a stronger model is wanted.
+21/21 Go tests passing; frontend builds clean.
 Repo: `github.com/CopperConsulting/biddesk`.
 
 ## Clone and build everything
@@ -96,7 +96,42 @@ git -C bidfind pull origin main
 # or: cd bidfind && git pull origin main
 ```
 
-### Build and test each product
+### Run with Docker or Podman (default)
+
+Docker or Podman is the default way to install and run every product:
+each product repo has a `Dockerfile` (one file serves both engines),
+and `biddesk` — the one multi-service product — also has a
+`compose.yaml`. Native toolchain install (below) is the alternative.
+
+> **Not build-verified yet:** these images were written on a machine
+> with no Docker or Podman engine installed, so none of them has been
+> built or run yet. Build one on a machine with Docker or Podman
+> before claiming it works. Each product README says the same.
+
+| Product | Build | Run |
+|---|---|---|
+| bidfind | `docker build -t bidfind .` | `docker run --rm bidfind status` |
+| biddesk | `docker build -t biddesk .` | `docker compose up --build -d` (http://localhost:8080); or single image: `docker run -p 8080:8080 -v biddesk-data:/app/data biddesk` |
+| bidtool | `docker build -t bidtool .` | `docker run --rm bidtool --days 7 bids.csv` |
+| bidfilter | `docker build -t bidfilter .` | `docker run --rm bidfilter --days 7 bids.csv` |
+| bidscan | `docker build -t bidscan .` | `docker run --rm bidscan --status open --due-within 7` |
+| lapac-parser | `docker build -t lapac-parser .` | `docker run --rm lapac-parser` |
+| Bid Board | `docker build -t bid-board .` | `docker run --rm -p 8080:8080 bid-board` (http://localhost:8080) |
+| Deadline Tracker | `docker build -t deadline-tracker .` | `docker run --rm -p 8080:80 deadline-tracker` (http://localhost:8080) |
+| Bid Tracker | `docker build -t copper-bid-tracker .` | `docker run --rm -p 8080:80 copper-bid-tracker` (http://localhost:8080) |
+| bidcli | `docker build -t bidcli .` | `docker run --rm bidcli --file bids.csv` |
+| changelog-gen | `docker build -t changelog-gen .` | `docker run --rm -v "$PWD:/work" -w /work changelog-gen python3 changelog_gen.py --fixture fixtures/sample-git-log.txt --version 1.2.0 --output CHANGELOG.md` |
+| FlashExecutor | `docker build -t flashexecutor .` | `docker run --rm flashexecutor` (runs the non-fork test suite) |
+
+Every command above works with `podman` in place of `docker`
+(`podman compose` for biddesk). Each product README has the full
+commands, including live-data volume mounts.
+
+Standing AI rule: `bidfind` and `biddesk` both default to rules-only
+with no AI backend enabled. Ollama local is opt-in only — local
+models are very heavy and most computers cannot run them.
+
+### Build and test each product (native — the alternative)
 
 Prerequisites: git; Go 1.27; Node.js 20+ with npm; Rust (install with
 rustup: `curl https://sh.rustup.rs -sSf | sh -s -- -y`); gcc and g++;
@@ -122,10 +157,12 @@ version per product:
 
 Notes:
 
-- **biddesk AI:** the AI defaults to a free local open model via
-  Ollama (`ollama pull hermes3`, then `ollama serve`); without a
-  model it runs in rules-based mode. See `biddesk/README.md` for the
-  local-or-VPS switch and the paid key slot.
+- **biddesk AI:** the AI defaults to rules-only with no backend
+  enabled. A local open model via Ollama is opt-in only (local models
+  are very heavy and most computers cannot run them); enable it with
+  `BIDDESK_AI_PROVIDER=local` plus `BIDDESK_AI_BASE_URL`. See
+  `biddesk/README.md` for the local-or-VPS switch and the paid key
+  slot.
 - **Live data:** several tools read the agency's synced ops bids file
   by path (`--data <path>`); that file is not in any repo. Each
   product README explains its sample-data fallback, which is what
@@ -168,7 +205,7 @@ Notes:
 | Language / stack | Product | What it does | Status (verified Dec 6, 2026) | Repo |
 |---|---|---|---|---|
 | Go | `bidfind` | The one business-grade CLI: list, search, filter, deadlines, live LaPAC sync, import, bid-prep sheets, status digest, AI summarize/match/risks/draft | 45 tests passing; live store 168 entries; daily sync scheduled 6:00 AM Central and verified; AI rules-based now, pluggable LLM slot (no key yet) | `github.com/CopperConsulting/bidfind` |
-| Go + Vue.js | `biddesk` | Full-stack bidding tool for other businesses: Go API server + Vue dashboard, per-business matching, deadlines, AI summaries, supplier drafts | 19/19 Go tests passing; frontend builds clean; seeded 168 bids; live LaPAC sync fetched 140; AI defaults to free local open model (none installed on this machine — rules-based fallback proven), local-or-VPS via one setting, paid key slot kept | `github.com/CopperConsulting/biddesk` |
+| Go + Vue.js | `biddesk` | Full-stack bidding tool for other businesses: Go API server + Vue dashboard, per-business matching, deadlines, AI summaries, supplier drafts | 21/21 Go tests passing; frontend builds clean; seeded 168 bids; live LaPAC sync fetched 140; AI defaults to rules-only (no backend enabled), local Ollama opt-in only, local-or-VPS via one setting, paid key slot kept | `github.com/CopperConsulting/biddesk` |
 
 ### Portfolio demonstrations — the same workflow in each language
 
